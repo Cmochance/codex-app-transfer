@@ -344,6 +344,9 @@
       "default": "MiniMax-M3"
     },
     "modelCapabilities": {
+      "MiniMax-M4": {
+        "context_window": 1000000
+      },
       "MiniMax-M3": {
         "context_window": 1000000
       },

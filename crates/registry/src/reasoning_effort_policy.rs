@@ -80,6 +80,9 @@ pub enum ReasoningEffortWire {
     /// 的旁路场景(测试 / 早期协议解析阶段)。
     OpenAIEnum,
 
+    /// MiniMax M4 uses all five named effort levels verbatim.
+    MiniMaxM4,
+
     /// **完全丢弃 reasoning_effort 字段**,什么都不传给上游.
     ///
     /// 适用:Kimi / Kimi Code / GLM / MiMo / MiniMax / Qwen — 这些上游
@@ -105,6 +108,14 @@ impl ReasoningEffortWire {
                 "none" | "off" | "disabled" | "auto" => None,
                 "xhigh" | "max" | "highest" => Some("max"),
                 "minimal" | "low" | "medium" | "high" => Some("high"),
+                _ => None,
+            },
+            Self::MiniMaxM4 => match effort {
+                "low" => Some("low"),
+                "medium" => Some("medium"),
+                "high" => Some("high"),
+                "xhigh" => Some("xhigh"),
+                "max" => Some("max"),
                 _ => None,
             },
             Self::OpenAIEnum => match effort {
@@ -142,7 +153,7 @@ impl ReasoningEffortWire {
                     "provider does not accept reasoning_effort wire; relying on upstream default; user can override via provider.requestOptions"
                 );
             }
-            (Self::HighMax | Self::OpenAIEnum, None) => {
+            (Self::HighMax | Self::OpenAIEnum | Self::MiniMaxM4, None) => {
                 let is_disable = matches!(effort, "none" | "off" | "disabled" | "auto");
                 if is_disable {
                     tracing::debug!(
