@@ -195,6 +195,26 @@ fn explicit_supports_json_schema_false_forces_downgrade() {
 }
 
 #[test]
+fn minimax_m4_forwards_reasoning_effort_and_keeps_system_instructions() {
+    let p = minimax_provider();
+    for level in ["low", "medium", "high", "xhigh", "max", "none"] {
+        let request = json!({
+            "model": "MiniMax-M4", "input": "hello",
+            "instructions": "Be concise.", "reasoning": { "effort": level },
+        });
+        let out = responses_body_to_chat_body_for_provider(&request, Some(&p)).unwrap();
+        assert_eq!(out["messages"][0]["role"], "system");
+        assert_eq!(out["messages"][0]["content"], "Be concise.");
+        if level == "none" {
+            assert!(out.get("reasoning_effort").is_none());
+            assert!(out.get("thinking").is_none());
+        } else {
+            assert_eq!(out["reasoning_effort"], level);
+        }
+    }
+}
+
+#[test]
 fn minimax_m2_drops_unsupported_chat_settings() {
     // MiniMax M2.7 OpenAI-compatible chat 对 OpenAI/Codex 的扩展字段会报
     // 400 invalid chat setting (2013)。保留工具相关标准字段,剥掉

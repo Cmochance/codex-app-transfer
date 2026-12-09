@@ -113,6 +113,10 @@ mod tests {
         assert_eq!(minimax["baseUrl"], "https://api.minimaxi.com/v1");
         assert_eq!(minimax["apiFormat"], "openai_chat");
         assert_eq!(minimax["isBuiltin"], true);
+        assert_eq!(
+            minimax["modelCapabilities"]["MiniMax-M4"]["context_window"],
+            1_000_000
+        );
         let default_model = minimax["models"]["default"].as_str().unwrap_or("");
         assert!(
             default_model.starts_with("MiniMax-M3"),

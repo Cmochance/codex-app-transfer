@@ -77,6 +77,29 @@ static GLM_TWO_TIER: ReasoningTierSpec = ReasoningTierSpec {
     on_tier_wire: None,
 };
 
+/// MiniMax M4 requires reasoning and accepts five levels on its native Chat API.
+static MINIMAX_M4_TIERS: ReasoningTierSpec = ReasoningTierSpec {
+    levels: &[
+        ReasoningTier {
+            effort: "low",
+            description: "Low thinking effort",
+        },
+        ReasoningTier {
+            effort: "medium",
+            description: "Medium thinking effort",
+        },
+        TIER_HIGH,
+        ReasoningTier {
+            effort: "xhigh",
+            description: "Extra high thinking effort",
+        },
+        TIER_MAX,
+    ],
+    default_level: Some("max"),
+    disable_wire: None,
+    on_tier_wire: Some(ReasoningEffortWire::MiniMaxM4),
+};
+
 /// DeepSeek V4(pro/flash):`none` + `high` + `max`(官方 reasoning_effort 有 high/max 两档,
 /// low/medium→high,默认 high)。`none` 关思考走顶级 `thinking:{type:disabled}`(派 A);
 /// `high`/`max` 落既有 `reasoning_effort_wire`(HighMax)写 `reasoning_effort`。
@@ -183,6 +206,7 @@ pub fn reasoning_tiers_for_model(model: &str) -> Option<&'static ReasoningTierSp
 
     match m.as_str() {
         // DeepSeek V4(api-docs.deepseek.com/guides/thinking_mode)
+        "minimax-m4" => Some(&MINIMAX_M4_TIERS),
         "deepseek-v4-pro" | "deepseek-v4-flash" => Some(&DEEPSEEK_TIERS),
 
         // 二元 thinking.type=disabled:Kimi K2(platform.kimi.com)+ MiniMax-M3
@@ -273,8 +297,7 @@ fn is_glm_thinking_model(model: &str) -> bool {
 ///(union,非覆盖),即可让这些档位正常显示。**单一来源**:与 catalog 显档、wire 关思考同一张
 /// `reasoning_tiers` 表(本模块),不另列一份 effort 名单,杜绝 MOC-241 强调的判定漂移。
 ///
-/// 当前返回 `["high", "max", "none"]`(GLM/Kimi/Qwen/MiMo 的 none+max、DeepSeek 的 none+high+max、
-/// Gemini/MiniMax-M2.x 的 max)。
+/// Includes all five MiniMax M4 levels as well as the no-thinking option for other models.
 ///
 /// ⚠️ **维护**:下方 `ALL_TIER_SPECS` 与 [`reasoning_tiers_for_model`] 的 match/谓词分发是**两处独立
 /// 枚举**,不会自动联动 —— **新增一个 `ReasoningTierSpec` 常量并接进 `reasoning_tiers_for_model` 时,
@@ -284,6 +307,7 @@ pub fn all_reasoning_tier_efforts() -> Vec<&'static str> {
     const ALL_TIER_SPECS: &[&ReasoningTierSpec] = &[
         &GLM_TWO_TIER,
         &DEEPSEEK_TIERS,
+        &MINIMAX_M4_TIERS,
         &BINARY_THINKING_TYPE,
         &BINARY_ENABLE_THINKING,
         &SINGLE_MAX,
@@ -518,12 +542,14 @@ mod tests {
     }
 
     #[test]
-    fn all_efforts_union_covers_none_high_max_deduped_sorted() {
+    fn all_efforts_union_is_deduplicated_and_sorted() {
         // [MOC-285] enabled-reasoning-efforts seeding 用的全集 = 所有 spec 档位并集。
-        // 当前表:GLM/Kimi/Qwen/MiMo(none,max)+ DeepSeek(none,high,max)+ Gemini/MiniMax-M2.x(max)
-        // → 去重 = {high, max, none}。
         let efforts = all_reasoning_tier_efforts();
-        assert_eq!(efforts, vec!["high", "max", "none"], "并集去重 + 排序");
+        assert_eq!(
+            efforts,
+            vec!["high", "low", "max", "medium", "none", "xhigh"],
+            "并集去重 + 排序"
+        );
         // 去重不变量:无重复
         let mut sorted = efforts.clone();
         sorted.dedup();
@@ -546,6 +572,7 @@ mod tests {
             "deepseek-v4-flash",
             "kimi-k2.6",
             "minimax-m3",
+            "minimax-m4",
             "qwen3.6-plus",
             "mimo-v2.5-pro",
             "minimax-m2.7",

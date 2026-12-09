@@ -1967,6 +1967,7 @@ fn sanitize_minimax_chat_body(body: &mut Map<String, Value>) {
         .unwrap_or("")
         .to_ascii_lowercase();
     let is_m3_plus = model_lc.starts_with("minimax-m3");
+    let is_m4 = model_lc == "minimax-m4";
     let response_format_allowed = is_m3_plus || model_lc == "minimax-text-01";
 
     body.retain(|key, _| {
@@ -1984,7 +1985,8 @@ fn sanitize_minimax_chat_body(body: &mut Map<String, Value>) {
                 | "reasoning_split"
                 | "stream_options"
                 | "mask_sensitive_info"
-        ) || (key == "response_format" && response_format_allowed)
+        ) || (key == "reasoning_effort" && is_m4)
+            || (key == "response_format" && response_format_allowed)
             // [MOC-241] M3 的 OpenAI-compat `/v1/chat/completions` 原生接受 top-level
             // `thinking:{type:disabled|adaptive}`(platform.minimax.io 实证,经 extra_body
             // 透传;`reasoning_effort`/`enable_thinking` 均**不**控制 M3 思考)。reasoning
@@ -2016,7 +2018,7 @@ fn sanitize_minimax_chat_body(body: &mut Map<String, Value>) {
     // role=system,400 invalid role。把 system 全转 user + [System]\n prefix。
     // M3 起原生接受 role=system(2026-06-03 真机实测 200),跳过转换以免破坏
     // system prompt 语义(system 指令权重 ≠ user message)。
-    if !is_m3_plus {
+    if !is_m3_plus && !is_m4 {
         convert_minimax_system_to_user_prefix(body, MINIMAX_SYSTEM_MESSAGE_MAX_CHARS);
     }
     sanitize_minimax_tool_call_arguments(body);
